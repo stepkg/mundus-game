@@ -23,7 +23,7 @@ button{font:inherit;color:#fff;background:#5a2a18dd;border:2px solid #e9c46a;bor
 <div id="hud">Загрузка…</div>
 <div id="joy"><div id="nub"></div></div>
 <div id="btns"></div>
-<div id="shop" hidden></div><div id="cmd" hidden></div><div id="menu"><h1>Степь и сабля</h1><p>Племя Мундуз</p><button id="off">Играть офлайн</button><button id="on">Играть онлайн</button><button id="send">Отправить ссылку</button><p id="net">Нажми «Играть онлайн», потом отправь ссылку другу. Не закрывай игру, пока он не зайдёт.</p></div>
+<div id="shop" hidden></div><div id="cmd" hidden></div><button id="exit" style="position:fixed;right:8px;top:calc(env(safe-area-inset-top,0px) + 56px);min-height:40px;z-index:4">Меню</button><div id="menu"><h1>Степь и сабля</h1><p>Племя Мундуз</p><button id="off">Играть офлайн</button><button id="on">Играть онлайн</button><button id="send">Отправить ссылку</button><button id="gfx"></button><p id="net">Нажми «Играть онлайн», потом отправь ссылку другу. Не закрывай игру, пока он не зайдёт.</p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
@@ -169,7 +169,7 @@ for(const[n,c,f,ok]of goods){if(ok&&!ok())continue;const b=document.createElemen
 const x=document.createElement('button');x.textContent='Уехать';x.onclick=()=>s.hidden=true;s.append(x)}
 const disc=new T.Mesh(new T.SphereGeometry(14,20,14),new T.MeshBasicMaterial({color:0xffd27a,fog:false}));S.add(disc);
 let started=false,room=null,nt=0;const others=new Map();
-$('off').onclick=()=>{started=true;$('menu').hidden=true};
+$('off').onclick=()=>{if(room){history.replaceState(null,'',location.pathname);location.reload();return}started=true;$('menu').hidden=true};
 const guest=(location.hash.match(/^#r=([a-z0-9]{6,12})$/)||[])[1];
 let own='';try{own=localStorage.getItem('s3dr')||''}catch(e){}
 if(!own){own=Math.random().toString(36).slice(2,10);try{localStorage.setItem('s3dr',own)}catch(e){}}
@@ -186,11 +186,16 @@ peer.on('connection',c=>{if(conns.length>=4){c.close();return}conns.push(c);c.on
 peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
 peer.on('error',e=>say(e.type=='peer-unavailable'?'Друг не в игре. Пусть откроет её и ты зайди снова':'Ошибка сети: '+e.type));
 return api}
-function online(){if(started)return;if(!window.Peer){$('net').textContent='Нет связи с сервером. Обнови страницу.';return}
+function online(){if(started)return;if(room){started=true;$('menu').hidden=true;return}if(!window.Peer){$('net').textContent='Нет связи с сервером. Обнови страницу.';return}
 room=connect();started=true;$('menu').hidden=true;me.g.position.x+=rnd()*6-3}
 $('on').onclick=online;
 $('send').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'Степь и сабля',url:link});else{await navigator.clipboard.writeText(link);$('net').textContent='Ссылка скопирована'}}catch(e){$('net').textContent=link}};
 if(guest&&!hosting)setTimeout(online,0);
+let q=2;try{const v=localStorage.getItem('s3dg');if(v!==null&&[0,1,2].includes(+v))q=+v}catch(e){}
+function gfx(){R.setPixelRatio(Math.min(devicePixelRatio,[.75,1,1.5][q]));size();sun.castShadow=q==2;cam.far=[300,450,600][q];cam.updateProjectionMatrix();$('gfx').textContent='Графика: '+['низкая','средняя','высокая'][q]}
+$('gfx').onclick=()=>{q=(q+1)%3;try{localStorage.setItem('s3dg',q)}catch(e){}gfx()};gfx();
+$('exit').onpointerdown=e=>{e.preventDefault();e.stopPropagation();save();started=false;open=false;J.x=J.y=0;jid=null;$('cmd').hidden=true;$('shop').hidden=true;
+setTimeout(()=>{$('menu').hidden=false},250)};
 function net(dt){if(!room||(nt+=dt)<.1)return;const step=nt;nt=0;const p=me.g.position,r=v=>Math.round(v*10)/10;
 room.presence({g:1,x:r(p.x),z:r(p.z),a:r(me.yaw),w:me.wp,n:me.n||0,m:me.h?1:0,d:me.dead?1:0}).catch(()=>{});
 const seen=new Set();for(const q of room.peers()){const s=q.presence;if(q.sameTab||q.kind!='viewer'||!s.g)continue;seen.add(q.peer);
